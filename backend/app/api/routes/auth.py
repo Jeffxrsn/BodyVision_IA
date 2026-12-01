@@ -14,6 +14,8 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models.entities import Account, AuditEvent
 
+DUMMY_PASSWORD_HASH = '$argon2id$v=19$m=65536,t=3,p=4$p9HAxgimy5+SSwJxEUn7fA$g/uLhx5MwIXnFETl8MUgHygzqg+bek3jw/GtgwSCcEc'
+
 router = APIRouter()
 hasher = PasswordHasher()
 ROLES = {'SUPERADMIN', 'ADMIN', 'PROFESIONAL', 'SUPERVISOR'}
@@ -67,14 +69,11 @@ def require_superadmin(actor: Actor) -> None:
 @router.post('/login')
 def login(payload: LoginInput, db: Session = Depends(get_db)):
     account = db.scalar(select(Account).where(Account.dni == payload.dni))
-    # Verify against a fixed dummy hash for unknown DNI to reduce timing differences.
-    if not account:
-        raise HTTPException(401, 'DNI o contraseña incorrectos.')
     try:
-        valid = hasher.verify(account.password_hash, payload.password)
+        valid = hasher.verify(account.password_hash if account else DUMMY_PASSWORD_HASH, payload.password)
     except (VerifyMismatchError, VerificationError):
         valid = False
-    if not valid or not account.active:
+    if not account or not valid or not account.active:
         raise HTTPException(401, 'DNI o contraseña incorrectos.')
     if hasher.check_needs_rehash(account.password_hash):
         account.password_hash = hasher.hash(payload.password)
@@ -128,8 +127,12 @@ def update_account(account_id: str, payload: AccountUpdate, db: Session = Depend
         raise HTTPException(404, 'Cuenta no encontrada.')
     if account.role == 'SUPERADMIN':
         require_superadmin(actor)
-        if account.id == actor.id and payload.active is False:
-            raise HTTPException(409, 'No puedes desactivar tu propia cuenta.')
+    if account.id == actor.id and (payload.active is False or payload.role is not None):
+        raise HTTPException(409, 'No puedes desactivar ni cambiar tu propio rol.')
+    if payload.active is False and account.role == 'SUPERADMIN':
+        remaining = db.scalar(select(Account.id).where(Account.role == 'SUPERADMIN', Account.active.is_(True), Account.id != account.id))
+        if not remaining:
+            raise HTTPException(409, 'Debe existir al menos un Superadministrador activo.')
     changes = payload.model_dump(exclude_unset=True)
     if 'role' in changes:
         role = changes['role'].upper()
