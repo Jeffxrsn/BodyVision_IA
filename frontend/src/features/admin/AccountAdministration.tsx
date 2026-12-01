@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { apiRequest } from '../../services/api'
 
 type Account={id:string;dni_masked:string;display_name:string;role:string;active:boolean;created_at:string}
