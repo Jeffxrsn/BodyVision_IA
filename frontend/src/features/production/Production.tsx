@@ -66,22 +66,24 @@ function ProductionRoutes() {
 }
 
 export default function Production() {
-  const [signed,setSigned]=useState(Boolean(accessToken()))
+  const [signed,setSigned]=useState(false)
+  const [ready,setReady]=useState(false)
   const [role,setRole]=useState('')
   const [error,setError]=useState('')
   useEffect(()=>{
     const token=accessToken()
-    if(!token){setSigned(false);return}
+    if(!token){setSigned(false);setReady(true);return}
     setTokenProvider(async ()=>{
       const current=accessToken()
       if(!current){setSigned(false);throw Error('La sesión venció. Inicia sesión nuevamente.')}
       return current
     })
-    apiRequest<{role:string}>('/auth/me').then(data=>setRole(data.role)).catch(e=>{
-      clearLocalSession();setTokenProvider(undefined);setSigned(false);setError(e.message)
+    apiRequest<{role:string}>('/auth/me').then(data=>{setRole(data.role);setSigned(true);setReady(true)}).catch(e=>{
+      clearLocalSession();setTokenProvider(undefined);setSigned(false);setError(e.message);setReady(true)
     })
     return ()=>setTokenProvider(undefined)
   },[])
+  if(!ready) return <main className="panel"><p>Verificando sesión…</p></main>
   if(!signed) return <Navigate to="/login" replace state={{message:error}}/>
   return <StudioProvider><div className="app-shell"><aside className="sidebar"><div className="brand">BODYVISION</div><nav>
     <Link to="/">Expedientes</Link><Link to="/reports">Reportes</Link><Link to="/simulations">Simulador</Link>
