@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import './public-site.css'
 
 export function LandingPage() {
@@ -39,6 +40,19 @@ export function LandingPage() {
 }
 
 export function LoginPage() {
+  const navigate = useNavigate()
+  const [dni, setDni] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (dni.trim() !== '000000001' || password !== 'BodyVisionDemo2026!') {
+      setError('Las credenciales de demostración no coinciden.')
+      return
+    }
+    sessionStorage.setItem('bv-demo-superadmin-session', 'active')
+    navigate('/', { replace: true })
+  }
   return (
     <main className="bv-login-shell">
       <aside className="bv-login-aside">
@@ -48,17 +62,18 @@ export function LoginPage() {
       </aside>
       <section className="bv-login-main">
         <Link className="bv-back-link" to="/landing">← Volver al inicio</Link>
-        <div className="bv-login-card">
+        <form className="bv-login-card" onSubmit={submit}>
           <div className="bv-login-symbol">BV</div>
-          <p className="bv-kicker">ACCESO SEGURO</p>
+          <p className="bv-kicker">ACCESO DE DEMOSTRACIÓN</p>
           <h2>Iniciar sesión</h2>
-          <p className="bv-login-description">Ingresa con las credenciales asignadas por el administrador de tu organización.</p>
-          <div className="bv-auth-notice" role="status"><b>Autenticación en preparación</b><p>El acceso con DNI y contraseña todavía no está conectado al servidor. No introduzcas datos reales en esta pantalla.</p></div>
-          <label>DNI<input disabled inputMode="numeric" placeholder="Se habilitará al activar el acceso"/></label>
-          <label>Contraseña<input disabled type="password" placeholder="Se habilitará al activar el acceso"/></label>
-          <button className="bv-login-submit" disabled>Acceso no disponible todavía <span>→</span></button>
-          <p className="bv-login-foot">¿Necesitas una cuenta? Solicítala al administrador de tu organización.</p>
-        </div>
+          <p className="bv-login-description">Ingresa con la cuenta ficticia de Superadmin para explorar el dashboard.</p>
+          <div className="bv-auth-notice" role="note"><b>Cuenta de demostración · Superadmin</b><p>DNI: <strong>000000001</strong><br/>Contraseña: <strong>BodyVisionDemo2026!</strong></p><p>Cuenta pública de demostración: no es una identidad real ni protege datos.</p></div>
+          <label>DNI<input value={dni} onChange={(event) => setDni(event.target.value)} inputMode="numeric" maxLength={8} autoComplete="username" placeholder="Ingresa el DNI de demostración" required/></label>
+          <label>Contraseña<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" placeholder="Ingresa la contraseña" required/></label>
+          {error && <p className="bv-login-error" role="alert">{error}</p>}
+          <button className="bv-login-submit" type="submit">Ingresar como Superadmin <span>→</span></button>
+          <p className="bv-login-foot">Modo demostración: no se crea ningún usuario en Render ni se modifica la base de datos.</p>
+        </form>
         <small className="bv-login-copyright">© 2026 BODYVISION IA · Todos los derechos reservados</small>
       </section>
     </main>
