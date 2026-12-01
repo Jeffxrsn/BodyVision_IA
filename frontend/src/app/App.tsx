@@ -19,7 +19,7 @@ import '../features/studio/studio.css'
 
 import Production from '../features/production/Production'
 const nav = [
-  ['/', 'Dashboard', 'grid'],
+  ['/app', 'Dashboard', 'grid'],
   ['/profiles', 'Expedientes', 'folder'],
   ['/measurements', 'Mediciones', 'ruler'],
   ['/capture', 'Captura Corporal', 'camera'],
@@ -77,7 +77,7 @@ function AppApplication() {
         <div className="brand"><span className="brand-mark">BV</span><strong>BODYVISION</strong></div>
         <nav aria-label="Navegación principal">
           {nav.map(([to, label, icon]) => (
-            <NavLink key={to} to={to} end={to === '/'}><NavIcon name={icon}/><span>{label}</span></NavLink>
+            <NavLink key={to} to={to} end={to === '/app'}><NavIcon name={icon}/><span>{label}</span></NavLink>
           ))}
         </nav>
       </aside>
@@ -85,7 +85,7 @@ function AppApplication() {
         {demoMode && <div className="demo-mode-banner" role="note"><strong>MODO DEMOSTRACIÓN ·</strong> Expedientes del servidor de solo lectura. Las capturas personales y sus mediciones se procesan en la sesión local.</div>}
         {modeError && <div className="alert error" role="alert">{modeError}</div>}
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/app" element={<Dashboard />} />
           <Route path="/profiles" element={<Profiles demoMode={demoMode} />} />
           <Route path="/profiles/:id" element={<Profiles demoMode={demoMode} />} />
           <Route path="/profiles/:id/measurements" element={<Measurements demoMode={demoMode} />} />
@@ -111,7 +111,7 @@ function AppApplication() {
 
 export default function App() {
   const location = useLocation()
-  if (location.pathname === '/landing') return <LandingPage />
+  if (location.pathname === '/' || location.pathname === '/landing') return <LandingPage />
   if (location.pathname === '/login') return <LoginPage />
   return <AppApplication />
 }
