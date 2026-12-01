@@ -1,10 +1,8 @@
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
-import re
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, VerificationError
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -92,7 +90,7 @@ def me(actor: Actor = Depends(identity)):
 @router.get('/accounts')
 def list_accounts(db: Session = Depends(get_db), actor: Actor = Depends(identity)):
     require_admin(actor)
-    rows = db.scalars(select(Account).order_by(Account.created_at.desc())).all()
+    rows = db.scalars(select(Account).where(Account.organization_id == actor.organization).order_by(Account.created_at.desc())).all()
     return [{'id': a.id, 'dni_masked': '••••' + a.dni[-4:], 'display_name': a.display_name,
              'role': a.role, 'active': a.active, 'created_at': a.created_at} for a in rows]
 
@@ -133,7 +131,7 @@ def update_account(account_id: str, payload: AccountUpdate, db: Session = Depend
         remaining = db.scalar(select(Account.id).where(Account.role == 'SUPERADMIN', Account.active.is_(True), Account.id != account.id))
         if not remaining:
             raise HTTPException(409, 'Debe existir al menos un Superadministrador activo.')
-    changes = payload.model_dump(exclude_unset=True)
+    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
     if 'role' in changes:
         role = changes['role'].upper()
         if role not in ROLES:
