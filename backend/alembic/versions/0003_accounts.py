@@ -9,12 +9,12 @@ def upgrade():
     op.create_table(
         'accounts',
         sa.Column('id', sa.String(36), primary_key=True),
-        sa.Column('dni', sa.String(9), nullable=False, unique=True),
+        sa.Column('dni', sa.String(9), nullable=False),
         sa.Column('display_name', sa.String(120), nullable=False),
         sa.Column('password_hash', sa.String(255), nullable=False),
         sa.Column('role', sa.String(24), nullable=False),
         sa.Column('organization_id', sa.String(36), nullable=False),
-        sa.Column('active', sa.Boolean(), nullable=False, server_default=sa.true()),
+        sa.Column('active', sa.Boolean(), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     )
