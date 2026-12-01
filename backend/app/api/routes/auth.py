@@ -127,7 +127,7 @@ def update_account(account_id: str, payload: AccountUpdate, db: Session = Depend
     account = db.get(Account, account_id)
     if not account or account.organization_id != actor.organization:
         raise HTTPException(404, 'Cuenta no encontrada.')
-    if account.role == 'SUPERADMIN':
+    if account.role in {'SUPERADMIN', 'ADMIN'}:
         require_superadmin(actor)
     if account.id == actor.id and (payload.active is False or payload.role is not None):
         raise HTTPException(409, 'No puedes desactivar ni cambiar tu propio rol.')
