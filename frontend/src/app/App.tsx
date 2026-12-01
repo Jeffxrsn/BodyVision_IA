@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { LandingPage, LoginPage } from '../features/public/PublicSite'
 import { apiRequest } from '../services/api'
 import Dashboard from '../features/dashboard/Dashboard'
 import Profiles from '../features/profiles/Profiles'
@@ -46,6 +47,9 @@ function NavIcon({ name }: { name: string }) {
 }
 
 export default function App() {
+  const location = useLocation()
+  if (location.pathname === '/landing') return <LandingPage />
+  if (location.pathname === '/login') return <LoginPage />
   const [demoMode, setDemoMode] = useState<boolean | null>(null)
   const [modeError, setModeError] = useState('')
 
