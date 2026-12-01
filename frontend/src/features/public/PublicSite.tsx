@@ -1,4 +1,7 @@
-import { Link } from 'react-router-dom'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { apiRequest } from '../../services/api'
+import { saveLocalSession } from '../../services/identity'
 import './public-site.css'
 
 export function LandingPage() {
@@ -38,7 +41,24 @@ export function LandingPage() {
   )
 }
 
+type LoginResponse = {access_token:string; token_type:string; expires_in:number; user:{role:string}}
 export function LoginPage() {
+  const [dni,setDni]=useState('')
+  const [password,setPassword]=useState('')
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const navigate=useNavigate()
+  const location=useLocation()
+  const message=(location.state as {message?:string}|null)?.message
+  async function submit(event:FormEvent) {
+    event.preventDefault();setBusy(true);setError('')
+    try {
+      const result=await apiRequest<LoginResponse>('/auth/login',{method:'POST',body:JSON.stringify({dni,password})})
+      saveLocalSession(result.access_token,result.expires_in)
+      navigate('/',{replace:true})
+    } catch(e) {setError(e instanceof Error?e.message:'No se pudo iniciar sesión.')}
+    finally {setBusy(false)}
+  }
   return (
     <main className="bv-login-shell">
       <aside className="bv-login-aside">
@@ -48,17 +68,17 @@ export function LoginPage() {
       </aside>
       <section className="bv-login-main">
         <Link className="bv-back-link" to="/landing">← Volver al inicio</Link>
-        <div className="bv-login-card">
+        <form className="bv-login-card" onSubmit={submit}>
           <div className="bv-login-symbol">BV</div>
           <p className="bv-kicker">ACCESO SEGURO</p>
           <h2>Iniciar sesión</h2>
-          <p className="bv-login-description">Ingresa con las credenciales asignadas por el administrador de tu organización.</p>
-          <div className="bv-auth-notice" role="status"><b>Autenticación en preparación</b><p>El acceso con DNI y contraseña todavía no está conectado al servidor. No introduzcas datos reales en esta pantalla.</p></div>
-          <label>DNI<input disabled inputMode="numeric" placeholder="Se habilitará al activar el acceso"/></label>
-          <label>Contraseña<input disabled type="password" placeholder="Se habilitará al activar el acceso"/></label>
-          <button className="bv-login-submit" disabled>Acceso no disponible todavía <span>→</span></button>
-          <p className="bv-login-foot">¿Necesitas una cuenta? Solicítala al administrador de tu organización.</p>
-        </div>
+          <p className="bv-login-description">Ingresa con las credenciales asignadas por el administrador.</p>
+          {(error||message) && <div className="bv-auth-notice" role="alert"><b>No se pudo acceder</b><p>{error||message}</p></div>}
+          <label htmlFor="bv-dni">DNI<input id="bv-dni" value={dni} onChange={e=>setDni(e.target.value.replace(/\D/g,'').slice(0,9))} inputMode="numeric" autoComplete="username" minLength={8} maxLength={9} required placeholder="Ingresa tu DNI"/></label>
+          <label htmlFor="bv-password">Contraseña<input id="bv-password" value={password} onChange={e=>setPassword(e.target.value)} type="password" autoComplete="current-password" required placeholder="Ingresa tu contraseña"/></label>
+          <button className="bv-login-submit" disabled={busy}>{busy?'Verificando…':'Iniciar sesión'} <span>→</span></button>
+          <p className="bv-login-foot">¿Necesitas una cuenta? Solicítala al Superadministrador.</p>
+        </form>
         <small className="bv-login-copyright">© 2026 BODYVISION IA · Todos los derechos reservados</small>
       </section>
     </main>
