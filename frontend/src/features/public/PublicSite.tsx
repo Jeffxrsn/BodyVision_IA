@@ -51,7 +51,7 @@ export function LoginPage() {
       return
     }
     sessionStorage.setItem('bv-demo-superadmin-session', 'active')
-    navigate('/', { replace: true })
+    navigate('/app', { replace: true })
   }
   return (
     <main className="bv-login-shell">
