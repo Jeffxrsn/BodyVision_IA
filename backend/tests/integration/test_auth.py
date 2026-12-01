@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.main import app
@@ -18,6 +18,10 @@ def auth_database(monkeypatch):
     monkeypatch.setattr(settings, 'auth_secret', 'test-only-secret-key-with-more-than-32-characters')
     engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)'))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0003')"))
+    monkeypatch.setattr('app.main.engine', engine)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
     def override_db():
