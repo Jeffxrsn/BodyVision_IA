@@ -2,11 +2,13 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, VerificationError
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from app.api.identity import Actor, identity
 from app.core.config import settings
 from app.db.session import get_db
@@ -15,6 +17,7 @@ from app.models.entities import Account, AuditEvent
 DUMMY_PASSWORD_HASH = '$argon2id$v=19$m=65536,t=3,p=4$p9HAxgimy5+SSwJxEUn7fA$g/uLhx5MwIXnFETl8MUgHygzqg+bek3jw/GtgwSCcEc'
 
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
 hasher = PasswordHasher()
 ROLES = {'SUPERADMIN', 'ADMIN', 'PROFESIONAL', 'SUPERVISOR'}
 ROLE_SCOPES = {
@@ -65,7 +68,8 @@ def require_superadmin(actor: Actor) -> None:
 
 
 @router.post('/login')
-def login(payload: LoginInput, db: Session = Depends(get_db)):
+@limiter.limit('5/minute')
+def login(request: Request, payload: LoginInput, db: Session = Depends(get_db)):
     account = db.scalar(select(Account).where(Account.dni == payload.dni))
     try:
         valid = hasher.verify(account.password_hash if account else DUMMY_PASSWORD_HASH, payload.password)
