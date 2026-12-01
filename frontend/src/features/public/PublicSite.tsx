@@ -46,7 +46,7 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (dni.trim() !== '000000001' || password !== 'BodyVisionDemo2026!') {
+    if (dni.trim() !== '00000001' || password !== 'BodyVisionDemo2026!') {
       setError('Las credenciales de demostración no coinciden.')
       return
     }
@@ -67,7 +67,7 @@ export function LoginPage() {
           <p className="bv-kicker">ACCESO DE DEMOSTRACIÓN</p>
           <h2>Iniciar sesión</h2>
           <p className="bv-login-description">Ingresa con la cuenta ficticia de Superadmin para explorar el dashboard.</p>
-          <div className="bv-auth-notice" role="note"><b>Cuenta de demostración · Superadmin</b><p>DNI: <strong>000000001</strong><br/>Contraseña: <strong>BodyVisionDemo2026!</strong></p><p>Cuenta pública de demostración: no es una identidad real ni protege datos.</p></div>
+          <div className="bv-auth-notice" role="note"><b>Cuenta de demostración · Superadmin</b><p>DNI: <strong>00000001</strong><br/>Contraseña: <strong>BodyVisionDemo2026!</strong></p><p>Cuenta pública de demostración: no es una identidad real ni protege datos.</p></div>
           <label>DNI<input value={dni} onChange={(event) => setDni(event.target.value)} inputMode="numeric" maxLength={8} autoComplete="username" placeholder="Ingresa el DNI de demostración" required/></label>
           <label>Contraseña<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" placeholder="Ingresa la contraseña" required/></label>
           {error && <p className="bv-login-error" role="alert">{error}</p>}
