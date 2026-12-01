@@ -6,9 +6,18 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientConnectionError
+from sqlalchemy.orm import Session
 from app.core.config import settings
+from app.db.session import get_db
+from app.models.entities import Account
 
 bearer = HTTPBearer(auto_error=False)
+ROLE_SCOPES = {
+    'SUPERADMIN': frozenset({'bodyvision:read','bodyvision:write','bodyvision:admin','bodyvision:superadmin'}),
+    'ADMIN': frozenset({'bodyvision:read','bodyvision:write','bodyvision:admin'}),
+    'PROFESIONAL': frozenset({'bodyvision:read','bodyvision:write'}),
+    'SUPERVISOR': frozenset({'bodyvision:read'}),
+}
 
 
 @dataclass(frozen=True)
@@ -24,7 +33,8 @@ def keys(url: str):
     return PyJWKClient(url, timeout=5)
 
 
-def identity(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> Actor:
+def identity(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+             db: Session = Depends(get_db)) -> Actor:
     if settings.demo_mode:
         return Actor('demo', 'demo', frozenset())
     if not credentials:
@@ -34,11 +44,13 @@ def identity(request: Request, credentials: HTTPAuthorizationCredentials | None 
         header = jwt.get_unverified_header(token)
         if header.get('alg') == 'HS256':
             claims = jwt.decode(token, settings.auth_secret, algorithms=['HS256'],
-                                options={'require': ['exp', 'iat', 'sub', 'org_id', 'scope', 'auth_type']})
+                                options={'require': ['exp', 'iat', 'sub', 'org_id', 'auth_type']})
             if claims.get('auth_type') != 'bodyvision-local':
                 raise jwt.InvalidTokenError('Tipo de token inválido.')
-            actor = Actor(str(claims['sub']), str(claims['org_id']),
-                          frozenset(str(claims['scope']).split()), str(claims.get('role', '')))
+            account = db.get(Account, str(claims['sub']))
+            if not account or not account.active or account.organization_id != str(claims['org_id']):
+                raise HTTPException(401, 'La cuenta está inactiva o la sesión ya no es válida.')
+            actor = Actor(account.id, account.organization_id, ROLE_SCOPES[account.role], account.role)
         else:
             key = keys(settings.oidc_jwks_url).get_signing_key_from_jwt(token).key
             claims = jwt.decode(token, key, algorithms=['RS256'], issuer=settings.oidc_issuer,
