@@ -45,8 +45,8 @@ def test_paid_model_generation_routes_are_removed():
         assert client.post('/api/v1/profiles/test-id/models').status_code == 404
 
 
-def test_demo_mode_cannot_be_disabled_before_authentication_exists():
-    with pytest.raises(ValidationError, match='AUTH_SECRET'):
+def test_production_mode_requires_persistent_postgres_and_secrets():
+    with pytest.raises(ValidationError, match='PostgreSQL'):
         Settings(demo_mode=False)
 
 
