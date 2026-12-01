@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { PoseLandmarker, PoseLandmarkerResult } from '@mediapipe/tasks-vision'
-import { localId, useStudio } from '../studio/session'
+import { localId, useStudio, type CaptureData, type CaptureViewMask } from '../studio/session'
 import { bodyWidths, isolateTorsoMask, isFullPose, poseGuidance } from '../studio/bodyWidths'
 import { PhotoAvatar } from '../studio/PhotoAvatar'
 
@@ -22,6 +22,8 @@ function scanFrame(source: CanvasImageSource, width: number, height: number, can
 
 import { apiRequest } from '../../services/api'
 
+type ViewKey = 'front' | 'back' | 'leftProfile' | 'rightProfile'
+
 export default function Capture({enterprise=false}: {enterprise?:boolean}) {
   const { profileId } = useParams()
   const studio = useStudio()
@@ -32,6 +34,18 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
     () => capture?.image.toDataURL('image/jpeg', 0.8),
     [capture],
   )
+  const viewPreviews = useMemo(() => {
+    if (!capture?.views) return []
+    return [
+      { label: 'Frente', image: capture.image },
+      { label: 'Espalda', image: capture.views.back?.image },
+      { label: 'Perfil izquierdo', image: capture.views.leftProfile?.image },
+      { label: 'Perfil derecho', image: capture.views.rightProfile?.image },
+    ].flatMap(({ label, image }) => image ? [{
+      label,
+      src: image.toDataURL('image/jpeg', 0.75),
+    }] : [])
+  }, [capture])
   const video = useRef<HTMLVideoElement>(null)
   const landmarkerRef = useRef<PoseLandmarker | null>(null)
   const timestampRef = useRef(0)
@@ -43,10 +57,18 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
   const [poseHint, setPoseHint] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [viewFiles, setViewFiles] = useState<Record<ViewKey, File | null>>({
+    front: null,
+    back: null,
+    leftProfile: null,
+    rightProfile: null,
+  })
 
   useEffect(() => {
     setCm(String(capture?.cm ?? ''))
     setKg(String(capture?.kg ?? ''))
+    setViewFiles({ front: null, back: null, leftProfile: null, rightProfile: null })
+    setBusy(false)
     setAuthorized(false)
     setRunning(false)
     setDetectorReady(false)
@@ -183,61 +205,83 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
   const generation = useRef(0)
   useEffect(() => () => { generation.current += 1 }, [targetId])
 
-  function registerDetection(scanCanvas: HTMLCanvasElement, detection: PoseLandmarkerResult) {
-      const landmarks = detection.landmarks[0]
-      const sourceMask = detection.segmentationMasks?.[0]
-      if (!isFullPose(landmarks) || !sourceMask) {
-        throw Error(!isFullPose(landmarks) ? poseGuidance(landmarks) : 'No se distingue la silueta. Prueba con luz frontal y un fondo que contraste con tu ropa.')
-      }
-      const source = sourceMask.getAsFloat32Array()
-      const mask = new Uint8Array(scanCanvas.width * scanCanvas.height)
-      for (let y = 0; y < scanCanvas.height; y++) {
-        const sourceY = Math.min(
-          sourceMask.height - 1,
-          Math.floor((y * sourceMask.height) / scanCanvas.height),
-        )
-        for (let x = 0; x < scanCanvas.width; x++) {
-          const sourceX = Math.min(
-            sourceMask.width - 1,
-            Math.floor((x * sourceMask.width) / scanCanvas.width),
-          )
-          mask[y * scanCanvas.width + x] =
-            source[sourceY * sourceMask.width + sourceX] >= 0.5 ? 1 : 0
-        }
-      }
-      const person = isolateTorsoMask(mask, scanCanvas.width, scanCanvas.height, landmarks)
-      const widths = bodyWidths(
-        person,
-        scanCanvas.width,
-        scanCanvas.height,
-        scanCanvas.width / scanCanvas.height,
-        Number(cm),
-        landmarks.map((point) => ({
-          x: point.x,
-          y: point.y,
-          visibility: point.visibility ?? point.presence ?? 0,
-        })),
+  function registerDetection(scanCanvas: HTMLCanvasElement, detection: PoseLandmarkerResult): CaptureData {
+    const landmarks = detection.landmarks[0]
+    const sourceMask = detection.segmentationMasks?.[0]
+    if (!isFullPose(landmarks) || !sourceMask) {
+      throw Error(!isFullPose(landmarks) ? poseGuidance(landmarks) : 'No se distingue la silueta. Prueba con luz frontal y un fondo que contraste con tu ropa.')
+    }
+    const source = sourceMask.getAsFloat32Array()
+    const mask = new Uint8Array(scanCanvas.width * scanCanvas.height)
+    for (let y = 0; y < scanCanvas.height; y++) {
+      const sourceY = Math.min(
+        sourceMask.height - 1,
+        Math.floor((y * sourceMask.height) / scanCanvas.height),
       )
-      studio.register(targetId, {
-        image: scanCanvas,
-        mask: person,
-        width: scanCanvas.width,
-        height: scanCanvas.height,
-        cm: Number(cm),
-        kg: Number(kg),
-        widths,
-        landmarks: landmarks.map((point) => ({
-          x: point.x,
-          y: point.y,
-          visibility: point.visibility ?? point.presence ?? 0,
-        })),
-        world: (detection.worldLandmarks[0] ?? []).map((point, index) => ({
-          x: point.x,
-          y: point.y,
-          z: point.z,
-          visibility: landmarks[index]?.visibility ?? landmarks[index]?.presence ?? 0,
-        })),
-      })
+      for (let x = 0; x < scanCanvas.width; x++) {
+        const sourceX = Math.min(
+          sourceMask.width - 1,
+          Math.floor((x * sourceMask.width) / scanCanvas.width),
+        )
+        mask[y * scanCanvas.width + x] =
+          source[sourceY * sourceMask.width + sourceX] >= 0.5 ? 1 : 0
+      }
+    }
+    const person = isolateTorsoMask(mask, scanCanvas.width, scanCanvas.height, landmarks)
+    const widths = bodyWidths(
+      person,
+      scanCanvas.width,
+      scanCanvas.height,
+      scanCanvas.width / scanCanvas.height,
+      Number(cm),
+      landmarks.map((point) => ({
+        x: point.x,
+        y: point.y,
+        visibility: point.visibility ?? point.presence ?? 0,
+      })),
+    )
+    return {
+      image: scanCanvas,
+      mask: person,
+      width: scanCanvas.width,
+      height: scanCanvas.height,
+      cm: Number(cm),
+      kg: Number(kg),
+      widths,
+      landmarks: landmarks.map((point) => ({
+        x: point.x,
+        y: point.y,
+        visibility: point.visibility ?? point.presence ?? 0,
+      })),
+      world: (detection.worldLandmarks[0] ?? []).map((point, index) => ({
+        x: point.x,
+        y: point.y,
+        z: point.z,
+        visibility: landmarks[index]?.visibility ?? landmarks[index]?.presence ?? 0,
+      })),
+    }
+  }
+
+  function registerViewMask(scanCanvas: HTMLCanvasElement, detection: PoseLandmarkerResult): CaptureViewMask {
+    const sourceMask = detection.segmentationMasks?.[0]
+    if (!detection.landmarks[0] || !sourceMask)
+      throw Error('No se detecta a la persona en una de las vistas.')
+
+    const source = sourceMask.getAsFloat32Array()
+    const mask = new Uint8Array(scanCanvas.width * scanCanvas.height)
+    let foreground = 0
+    for (let y = 0; y < scanCanvas.height; y++) {
+      const sourceY = Math.min(sourceMask.height - 1, Math.floor((y * sourceMask.height) / scanCanvas.height))
+      for (let x = 0; x < scanCanvas.width; x++) {
+        const sourceX = Math.min(sourceMask.width - 1, Math.floor((x * sourceMask.width) / scanCanvas.width))
+        const inside = source[sourceY * sourceMask.width + sourceX] >= 0.5
+        mask[y * scanCanvas.width + x] = inside ? 1 : 0
+        if (inside) foreground++
+      }
+    }
+    if (foreground < scanCanvas.width * scanCanvas.height * 0.02)
+      throw Error('No se distingue la silueta en una de las vistas. Usa un fondo que contraste con la ropa.')
+    return { mask, width: scanCanvas.width, height: scanCanvas.height, image: scanCanvas }
   }
 
   async function importPhoto(file?: File) {
@@ -269,7 +313,7 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
       const result = detector.detect(canvas)
       try {
         if (result.landmarks.length > 1) throw Error('Usa una foto de una sola persona.')
-        registerDetection(canvas, result)
+        studio.register(targetId, registerDetection(canvas, result))
       } finally {result.close()}
       setMessage('Foto procesada en esta sesión. Puedes abrirla en el simulador.')
     } catch (error) {
@@ -280,6 +324,77 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
     } finally {
       detector?.close()
       bitmap?.close()
+      if (generation.current === request) setBusy(false)
+    }
+  }
+
+  async function importFourViews() {
+    if (busy || !authorized || !validInputs) return
+    const requiredViews: ViewKey[] = ['front', 'back', 'leftProfile', 'rightProfile']
+    if (requiredViews.some((view) => !viewFiles[view])) {
+      setMessage('Selecciona una foto frontal, una de espalda y ambos perfiles.')
+      return
+    }
+    const request = generation.current
+    const detectorHolder: { current?: PoseLandmarker } = {}
+    setBusy(true)
+    setMessage('')
+    try {
+      for (const view of requiredViews) {
+        const file = viewFiles[view]!
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)
+          throw Error('Cada foto debe ser JPG, PNG o WebP de hasta 10 MB.')
+      }
+      if (enterprise) await apiRequest(`/profiles/${targetId}/processing/body_capture`, { method: 'POST' })
+      if (generation.current !== request) return
+      const [{ PoseLandmarker: Pose }, { visionFiles, poseAsset }] = await Promise.all([
+        import('@mediapipe/tasks-vision'),
+        import('../studio/vision'),
+      ])
+      const files = await visionFiles()
+      if (generation.current !== request) return
+      detectorHolder.current = await Pose.createFromOptions(files, {
+        baseOptions: { modelAssetPath: poseAsset },
+        runningMode: 'IMAGE',
+        numPoses: 2,
+        outputSegmentationMasks: true,
+      })
+
+      let front: CaptureData | undefined
+      const views: NonNullable<CaptureData['views']> = {}
+      const imageViews: { key: ViewKey; file: File }[] = requiredViews.map((key) => ({
+        key,
+        file: viewFiles[key]!,
+      }))
+      for (const { key, file } of imageViews) {
+        if (generation.current !== request) return
+        const bitmap = await createImageBitmap(file)
+        try {
+          const canvas = scanFrame(bitmap, bitmap.width, bitmap.height)
+          const detection = detectorHolder.current.detect(canvas)
+          try {
+            if (detection.landmarks.length > 1) throw Error('Cada foto debe mostrar solo a una persona.')
+            if (key === 'front') front = registerDetection(canvas, detection)
+            else views[key] = registerViewMask(canvas, detection)
+          } finally {
+            detection.close()
+          }
+        } finally {
+          bitmap.close()
+        }
+      }
+      if (!front) throw Error('No se pudo procesar la foto frontal.')
+      if (generation.current !== request) return
+      studio.register(targetId, { ...front, views })
+      setMessage('Modelo aproximado creado con cuatro vistas. Las imágenes se procesaron solo en este dispositivo.')
+      setViewFiles({ front: null, back: null, leftProfile: null, rightProfile: null })
+    } catch (error) {
+      if (generation.current === request) {
+        const reason = error instanceof Error ? error.message : 'No se pudieron procesar las cuatro vistas.'
+        setMessage(reason + (capture ? ' Se conserva el último escaneo aceptado.' : ''))
+      }
+    } finally {
+      detectorHolder.current?.close()
       if (generation.current === request) setBusy(false)
     }
   }
@@ -309,7 +424,7 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
       const timestamp = Math.max(performance.now(), timestampRef.current + 1)
       timestampRef.current = timestamp
       const detection = detector.detectForVideo(scanCanvas, timestamp)
-      try { registerDetection(scanCanvas, detection) }
+      try { studio.register(targetId, registerDetection(scanCanvas, detection)) }
       finally { detection.close() }
       setMessage(
         'Escaneo guardado solo en esta sesión. Las medidas son estimaciones visuales, no mediciones clínicas.',
@@ -336,9 +451,10 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
         <h2>{capture ? 'Actualizar escaneo' : 'Analizar el cuerpo con foto o cámara'}</h2>
         <p>
           MediaPipe detecta la pose y la silueta en este navegador. La malla 3D
-          se reconstruye desde una vista frontal y supone profundidad: no es un
-          escaneo volumétrico ni una medición clínica. Se requiere conexión a
-          internet para cargar el modelo gratuito la primera vez.
+          se puede estimar con una foto frontal o mejorar con cuatro vistas
+          (frente, espalda y ambos perfiles). No es un escaneo volumétrico ni una
+          medición clínica. Se requiere conexión a internet para cargar el
+          modelo gratuito la primera vez.
         </p>
         <div className="capture-inputs">
           <label>
@@ -374,10 +490,49 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
           Autorizo el análisis de mi imagen en este dispositivo. No se envía al
           servidor.
         </label>
-        <label><strong>Subir una foto de cuerpo completo</strong> · JPG, PNG o WebP, hasta 10 MB
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !authorized || !validInputs}
-            onChange={event => {const file=event.target.files?.[0]; event.target.value=''; void importPhoto(file)}} />
-        </label>
+        <section className="capture-multiview">
+          <h3>Fotos para el modelo 3D</h3>
+          <p>Elige una imagen para cada vista. Para un mejor giro, usa la misma distancia y postura, con brazos ligeramente separados y el cuerpo entero visible.</p>
+          {([
+            ['front', 'Frente'],
+            ['back', 'Espalda'],
+            ['leftProfile', 'Perfil izquierdo'],
+            ['rightProfile', 'Perfil derecho'],
+          ] as const).map(([view, label]) => (
+            <label key={view}>
+              <strong>{label}</strong> · JPG, PNG o WebP, hasta 10 MB
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={busy || !authorized || !validInputs}
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null
+                  setViewFiles((current) => ({ ...current, [view]: file }))
+                }}
+              />
+              <small>{viewFiles[view]?.name ?? 'Ninguna foto seleccionada'}</small>
+            </label>
+          ))}
+          <div className="form-actions">
+            <button
+              className="button"
+              type="button"
+              disabled={busy || !authorized || !validInputs || !viewFiles.front}
+              onClick={() => void importPhoto(viewFiles.front ?? undefined)}
+            >
+              {busy ? 'Analizando…' : 'Procesar solo el frente'}
+            </button>
+            <button
+              className="button primary"
+              type="button"
+              disabled={busy || !authorized || !validInputs
+                || !viewFiles.front || !viewFiles.back || !viewFiles.leftProfile || !viewFiles.rightProfile}
+              onClick={() => void importFourViews()}
+            >
+              {busy ? 'Analizando vistas…' : 'Crear modelo con las cuatro fotos'}
+            </button>
+          </div>
+        </section>
         {(!authorized || !validInputs) && <p>Para analizar una foto, completa tu altura y peso y marca la autorización.</p>}
         <video
           ref={video}
@@ -422,7 +577,17 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
         <p>De pie, mira a la cámara, estira las piernas y separa ligeramente los brazos del tronco. Deja visibles la cabeza y ambos pies.</p>
         {capture && (
           <section aria-label="Resultado del escaneo corporal">
-            <h2>Último escaneo aceptado</h2>
+            <h2>{capture.views ? 'Escaneo 3D · cuatro vistas' : 'Último escaneo · vista frontal'}</h2>
+            {viewPreviews.length > 0 && (
+              <div className="capture-view-previews" aria-label="Fotos utilizadas en el modelo 3D">
+                {viewPreviews.map(({ label, src }) => (
+                  <figure key={label}>
+                    <img src={src} alt={`Vista capturada: ${label.toLowerCase()}`} />
+                    <figcaption>{label}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
             {preview && (
               <svg viewBox={`0 0 ${capture.width} ${capture.height}`} role="img"
                 aria-label="Fotografía con las líneas de ancho frontal utilizadas" style={{display:'block', width:'100%', height:'min(46vh, 420px)'}}>
@@ -439,9 +604,10 @@ export default function Capture({enterprise=false}: {enterprise?:boolean}) {
               />
             </div>
             <p>
-              Malla frontal girable con profundidad aproximada. Los perímetros
-              se estiman con una forma elíptica y pueden variar con la postura,
-              la ropa y la calibración.
+              {capture.views
+                ? 'Malla girable con la profundidad estimada a partir de los perfiles y el contorno de espalda.'
+                : 'Malla frontal girable con profundidad aproximada. Para mejorar la forma al girar, añade también la espalda y ambos perfiles.'}
+              {' '}Los perímetros son estimaciones visuales y pueden variar con la postura, la ropa y la calibración.
             </p>
             <dl>
               {capture.widths.map((row) => (

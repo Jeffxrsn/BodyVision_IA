@@ -35,7 +35,7 @@ El panel muestra datos sintéticos etiquetados como demostración y el atlas 3D 
 
 ## Captura y visor 3D local
 
-La captura solicita permiso para usar la cámara, detecta pose y segmenta la silueta con MediaPipe en el navegador. La imagen y el escaneo se conservan solo en memoria durante la sesión y no se envían al backend; el modelo gratuito se descarga desde Google/CDN al usarlo. La malla 3D extruye la silueta frontal con profundidad estimada, y los perímetros usan una sección elíptica supuesta calibrada con la estatura ingresada. Son aproximaciones visuales, no un escaneo volumétrico ni medidas clínicas. Se necesita HTTPS o localhost y conexión a internet para descargar el modelo. Expedientes y mediciones locales se pierden al recargar.
+La captura solicita permiso para usar la cámara, detecta pose y segmenta la silueta con MediaPipe en el navegador. Se puede procesar una vista frontal o combinar cuatro fotos de cuerpo completo (frente, espalda y ambos perfiles) para estimar mejor la profundidad y aplicar cada imagen a su lado de la malla girable. Las imágenes y máscaras se conservan solo en memoria durante la sesión y no se envían al backend; el modelo gratuito se descarga desde Google/CDN al usarlo. La malla y los perímetros son aproximaciones visuales, no un escaneo volumétrico ni medidas clínicas. Se necesita HTTPS o localhost y conexión a internet para descargar el modelo. Expedientes y mediciones locales se pierden al recargar.
 
 El atlas anatómico sigue siendo genérico y demostrativo. No cargues fotografías de personas reales sin autorización explícita.
 

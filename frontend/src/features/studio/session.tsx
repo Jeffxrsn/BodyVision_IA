@@ -6,6 +6,13 @@ import type { BodyWidth } from './bodyWidths'
 export type CaptureLandmark = { x: number; y: number; visibility: number }
 export type CapturePoint3D = { x: number; y: number; z: number; visibility: number }
 
+export type CaptureViewMask = {
+  mask: Uint8Array
+  width: number
+  height: number
+  image?: HTMLCanvasElement
+}
+
 export type CaptureData = {
   image: HTMLCanvasElement
   mask: Uint8Array
@@ -16,6 +23,11 @@ export type CaptureData = {
   kg: number
   landmarks: CaptureLandmark[]
   world: CapturePoint3D[]
+  views?: {
+    back?: CaptureViewMask
+    leftProfile?: CaptureViewMask
+    rightProfile?: CaptureViewMask
+  }
 }
 export const localId = 'local-session'
 

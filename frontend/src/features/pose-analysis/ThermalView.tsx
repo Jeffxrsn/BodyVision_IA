@@ -143,6 +143,9 @@ function CapturedBody({ data }: { data: CaptureData }) {
         alphaTest={0.05}
       />
       <meshBasicMaterial attach="material-1" color="#251846" side={DoubleSide} />
+      <meshBasicMaterial attach="material-2" color="#251846" side={DoubleSide} />
+      <meshBasicMaterial attach="material-3" color="#251846" side={DoubleSide} />
+      <meshBasicMaterial attach="material-4" color="#251846" side={DoubleSide} />
     </mesh>
   )
 }
