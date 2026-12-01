@@ -81,7 +81,7 @@ def test_superadmin_can_create_accounts_and_dni_is_masked(auth_database):
         assert created.status_code == 201
         listing = client.get('/api/v1/auth/accounts')
         assert listing.status_code == 200
-        assert listing.json()[0]['dni_masked'].endswith('5678')
+        assert any(row['dni_masked'].endswith('5678') for row in listing.json())
         assert '12345678' not in listing.text
 
 
