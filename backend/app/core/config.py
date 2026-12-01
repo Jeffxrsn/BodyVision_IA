@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     oidc_audience: str = ''
     oidc_jwks_url: str = ''
     auth_secret: str = ''
-    initial_superadmin_dni: str = ''
+    initial_superadmin_dni: str = '000000001'
     initial_superadmin_password: str = ''
     initial_superadmin_name: str = 'Superadministrador'
     organization_id: str = '00000000-0000-4000-8000-000000000001'
