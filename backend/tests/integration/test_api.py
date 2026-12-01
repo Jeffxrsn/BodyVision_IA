@@ -20,7 +20,7 @@ def isolated_test_database(monkeypatch):
     Base.metadata.create_all(bind=test_engine)
     with test_engine.begin() as connection:
         connection.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)'))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0002')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0003')"))
     monkeypatch.setattr('app.main.engine', test_engine)
     app.dependency_overrides[identity] = lambda: Actor('tester', 'test-org', frozenset({'bodyvision:read','bodyvision:write'}))
     testing_session = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
@@ -45,8 +45,8 @@ def test_paid_model_generation_routes_are_removed():
         assert client.post('/api/v1/profiles/test-id/models').status_code == 404
 
 
-def test_demo_mode_cannot_be_disabled_before_authentication_exists():
-    with pytest.raises(ValidationError, match='DEMO_MODE'):
+def test_production_mode_requires_persistent_postgres_and_secrets():
+    with pytest.raises(ValidationError, match='PostgreSQL'):
         Settings(demo_mode=False)
 
 
