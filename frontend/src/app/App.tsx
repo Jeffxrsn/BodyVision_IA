@@ -46,10 +46,7 @@ function NavIcon({ name }: { name: string }) {
   return <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">{icons[name]}</svg>
 }
 
-export default function App() {
-  const location = useLocation()
-  if (location.pathname === '/landing') return <LandingPage />
-  if (location.pathname === '/login') return <LoginPage />
+function AppApplication() {
   const [demoMode, setDemoMode] = useState<boolean | null>(null)
   const [modeError, setModeError] = useState('')
 
@@ -105,4 +102,12 @@ export default function App() {
       </main>
     </div></StudioProvider>
   )
+}
+
+
+export default function App() {
+  const location = useLocation()
+  if (location.pathname === '/landing') return <LandingPage />
+  if (location.pathname === '/login') return <LoginPage />
+  return <AppApplication />
 }
