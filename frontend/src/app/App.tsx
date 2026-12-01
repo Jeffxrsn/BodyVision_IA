@@ -52,6 +52,10 @@ function AppApplication() {
 
   useEffect(() => {
     let active = true
+    if (sessionStorage.getItem('bv-demo-superadmin-session') === 'active') {
+      setDemoMode(true)
+      return () => { active = false }
+    }
     apiRequest<{ demo_mode: boolean }>('/health')
       .then(({ demo_mode }) => {
         if (typeof demo_mode !== 'boolean') throw new Error('La API no informó el modo de datos.')
