@@ -22,7 +22,7 @@ hasher = PasswordHasher()
 
 
 def initialize_superadmin():
-    if not settings.initial_superadmin_dni:
+    if not settings.initial_superadmin_dni or not settings.initial_superadmin_password:
         return
     with SessionLocal() as db:
         try:
