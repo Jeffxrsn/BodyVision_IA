@@ -7,7 +7,7 @@ La autenticación local se mantiene desactivada mientras `DEMO_MODE=true`. Para 
    - `DEMO_MODE=false`
    - `CORS_ORIGINS=https://bodyvisionia2.vercel.app`
    - `AUTH_SECRET`: valor aleatorio de al menos 32 caracteres. Genera uno localmente, por ejemplo con `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-   - `INITIAL_SUPERADMIN_DNI=000000001`
+   - `INITIAL_SUPERADMIN_DNI=000000001` (ya es el valor predeterminado; puedes dejarlo sin configurar)
    - `INITIAL_SUPERADMIN_NAME=Superadministrador`
    - `INITIAL_SUPERADMIN_PASSWORD`: contraseña única de al menos 12 caracteres, configurada directamente en Render.
 3. Guarda los cambios y despliega. El contenedor ejecuta `alembic upgrade head` antes de iniciar FastAPI.
