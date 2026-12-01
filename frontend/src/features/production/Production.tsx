@@ -10,6 +10,7 @@ import Capture from '../capture/Capture'
 import FaceCamera from '../studio/FaceCamera'
 import { StudioProvider, useStudio } from '../studio/session'
 import { ConsentGuard } from './ConsentGuard'
+import AccountAdministration from '../admin/AccountAdministration'
 
 const purposes = { measurements: 'Registro de mediciones', body_capture: 'Captura corporal', face_capture: 'Captura facial' } as const
 type Purpose = keyof typeof purposes
@@ -96,7 +97,7 @@ export default function Production() {
     <Route path="/face/:profileId" element={<AuthorizedCapture face/>}/>
     <Route path="/simulations/:profileId?" element={<Simulations enterprise/>}/>
     <Route path="/reports" element={<Reports/>}/>
-    <Route path="/admin" element={<Navigate to="/" replace/>}/>
+    <Route path="/admin" element={(role === "SUPERADMIN" || role === "ADMIN") ? <AccountAdministration/> : <Navigate to="/" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></main></div></StudioProvider>
 }
