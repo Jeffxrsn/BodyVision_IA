@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { apiRequest, setTokenProvider } from '../../services/api'
-import { loadSession, logout, session } from '../../services/identity'
+import { accessToken, clearLocalSession } from '../../services/identity'
 import Profiles from '../profiles/Profiles'
 import Measurements from '../measurements/Measurements'
 import Reports from '../reports/Reports'
@@ -9,7 +9,6 @@ import Simulations from '../simulations/Simulations'
 import Capture from '../capture/Capture'
 import FaceCamera from '../studio/FaceCamera'
 import { StudioProvider, useStudio } from '../studio/session'
-
 import { ConsentGuard } from './ConsentGuard'
 
 const purposes = { measurements: 'Registro de mediciones', body_capture: 'Captura corporal', face_capture: 'Captura facial' } as const
@@ -60,49 +59,44 @@ function AuthorizedCapture({face=false}: {face?:boolean}) {
   </ConsentGuard>
 }
 
-
 function ProductionRoutes() {
   const {id=''}=useParams()
   return <ConsentPage key={id}/>
 }
 
 export default function Production() {
-  const [signed,setSigned]=useState(false)
-  const [pending,setPending]=useState(true)
+  const [signed,setSigned]=useState(Boolean(accessToken()))
+  const [role,setRole]=useState('')
   const [error,setError]=useState('')
   useEffect(()=>{
-    let active=true
-    let cleanup: (()=>void) | undefined
-    async function init() {
-      const user=await loadSession()
-      if (!active || !user || user.expired) return
-      const expire=()=>{setTokenProvider(undefined);setSigned(false);setError('La sesión ha vencido.')}
-      session().events.addAccessTokenExpired(expire)
-      cleanup=()=>session().events.removeAccessTokenExpired(expire)
-      setTokenProvider(async ()=>{
-        const current=await session().getUser()
-        if(!current || current.expired) {expire();throw Error('Inicia sesión nuevamente.')}
-        return current.access_token
-      })
-      setSigned(true)
-    }
-    init().catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setPending(false)})
-    return ()=>{active=false;cleanup?.();setTokenProvider(undefined)}
+    const token=accessToken()
+    if(!token){setSigned(false);return}
+    setTokenProvider(async ()=>{
+      const current=accessToken()
+      if(!current){setSigned(false);throw Error('La sesión venció. Inicia sesión nuevamente.')}
+      return current
+    })
+    apiRequest<{role:string}>('/auth/me').then(data=>setRole(data.role)).catch(e=>{
+      clearLocalSession();setTokenProvider(undefined);setSigned(false);setError(e.message)
+    })
+    return ()=>setTokenProvider(undefined)
   },[])
-  if(!signed) return <main className="panel"><h1>BodyVision · Acceso profesional</h1>{error && <p role="alert">{error}</p>}
-    <button className="button primary" disabled={pending} onClick={async()=>{try {await session().signinRedirect()}catch(e){setError(e instanceof Error?e.message:'No se pudo iniciar sesión.')}}}>Iniciar sesión</button></main>
+  if(!signed) return <Navigate to="/login" replace state={{message:error}}/>
   return <StudioProvider><div className="app-shell"><aside className="sidebar"><div className="brand">BODYVISION</div><nav>
     <Link to="/">Expedientes</Link><Link to="/reports">Reportes</Link><Link to="/simulations">Simulador</Link>
-    <button className="button" onClick={()=>{setSigned(false);setTokenProvider(undefined);void logout()}}>Cerrar sesión</button></nav></aside>
-    <main className="main-content"><Routes>
-      <Route path="/" element={<Profiles demoMode={false}/>}/>
-      <Route path="/profiles" element={<Profiles demoMode={false}/>}/>
-      <Route path="/profiles/:id/consents" element={<ProductionRoutes/>}/>
-      <Route path="/profiles/:id/measurements" element={<Measurements demoMode={false}/>}/>
-      <Route path="/capture/:profileId" element={<AuthorizedCapture/>}/>
-      <Route path="/face/:profileId" element={<AuthorizedCapture face/>}/>
-      <Route path="/simulations/:profileId?" element={<Simulations enterprise/>}/>
-      <Route path="/reports" element={<Reports/>}/>
-      <Route path="*" element={<Navigate to="/" replace/>}/>
-    </Routes></main></div></StudioProvider>
+    {['SUPERADMIN','ADMIN'].includes(role) && <Link to="/admin">Administración</Link>}
+    <button className="button" onClick={()=>{clearLocalSession();setTokenProvider(undefined);setSigned(false)}}>Cerrar sesión</button>
+  </nav></aside>
+  <main className="main-content"><Routes>
+    <Route path="/" element={<Profiles demoMode={false}/>}/>
+    <Route path="/profiles" element={<Profiles demoMode={false}/>}/>
+    <Route path="/profiles/:id/consents" element={<ProductionRoutes/>}/>
+    <Route path="/profiles/:id/measurements" element={<Measurements demoMode={false}/>}/>
+    <Route path="/capture/:profileId" element={<AuthorizedCapture/>}/>
+    <Route path="/face/:profileId" element={<AuthorizedCapture face/>}/>
+    <Route path="/simulations/:profileId?" element={<Simulations enterprise/>}/>
+    <Route path="/reports" element={<Reports/>}/>
+    <Route path="/admin" element={<Navigate to="/" replace/>}/>
+    <Route path="*" element={<Navigate to="/" replace/>}/>
+  </Routes></main></div></StudioProvider>
 }
