@@ -8,8 +8,11 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from argon2 import PasswordHasher
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.extension import _rate_limit_exceeded_handler
 from app.api.routes.profiles import router
-from app.api.routes.auth import router as auth_router
+from app.api.routes.auth import router as auth_router, limiter
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import engine, SessionLocal
@@ -64,6 +67,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title='BODYVISION AI API', version='4.1.0', openapi_url='/api/openapi.json', lifespan=lifespan)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
